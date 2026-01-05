@@ -18,9 +18,9 @@ This tool converts the following Dashlane export files into a single Bitwarden i
 | `personalInfo.csv` | Identity |
 | `ids.csv` | Identity (with passport/license/SSN) |
 
-## Prerequisites
+## Installation
 
-- [Bun](https://bun.sh) runtime installed
+Download the latest binary for your platform from the [Releases](../../releases) page.
 
 ## Usage
 
@@ -28,47 +28,92 @@ This tool converts the following Dashlane export files into a single Bitwarden i
 
 1. Open Dashlane
 2. Go to **Settings** → **Export data**
-3. Export each category as CSV
-4. Place all exported CSV files in the `1-input/` folder
+3. Export each category as CSV (or download as a single `.zip` file)
 
-### 2. Install Dependencies
-
-```bash
-bun install
-```
-
-### 3. Run the Converter
+### 2. Run the Converter
 
 ```bash
-bun run src/index.ts
+./dashlane-to-bitwarden <input> <output-file>
 ```
 
-### 4. Import into Bitwarden
+**Arguments:**
+- `input` - Directory or `.zip` file containing Dashlane CSV exports
+- `output-file` - Output JSON file path
 
-1. Find the generated `bitwarden_export.json` in the `2-output/` folder
+**Examples:**
+
+```bash
+# From a directory
+./dashlane-to-bitwarden ~/Downloads/dashlane-export bitwarden_export.json
+
+# From a zip file
+./dashlane-to-bitwarden ~/Downloads/dashlane-export.zip bitwarden_export.json
+```
+
+Check the version:
+
+```bash
+./dashlane-to-bitwarden --version
+```
+
+### 3. Import into Bitwarden
+
+1. Find the generated JSON file
 2. Open Bitwarden
 3. Go to **Tools** → **Import data**
 4. Select **Bitwarden (json)** as the format
-5. Upload the `bitwarden_export.json` file
+5. Upload the JSON file
 
-## Folder Structure
+## Development
+
+### Prerequisites
+
+- [Go](https://go.dev) 1.21 or later
+
+### Build from Source
+
+```bash
+go mod tidy
+go build -o dashlane-to-bitwarden
+```
+
+### Run without Building
+
+```bash
+go run main.go <input> <output-file>
+```
+
+## Project Structure
 
 ```
-├── 1-input/           # Place your Dashlane CSV exports here
-│   ├── credentials.csv
-│   ├── securenotes.csv
-│   ├── payments.csv
-│   ├── personalInfo.csv
-│   └── ids.csv
-├── 2-output/          # Bitwarden import file will be created here
-│   └── bitwarden_export.json
-└── src/
-    └── index.ts
+├── main.go            # Main converter code
+├── main_test.go       # Test suite
+├── go.mod             # Go module file
+└── .github/workflows/ # CI/CD workflows
 ```
+
+## Releases
+
+Pre-built binaries are available on the [Releases](../../releases) page for:
+- Linux (amd64, arm64)
+- macOS (amd64, arm64/Apple Silicon)
+- Windows (amd64)
+
+### Creating a New Release
+
+To create a new release, push a version tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions will automatically build binaries for all platforms and create a release.
 
 ## Notes
 
-- Files that don't exist in `1-input/` will be skipped automatically
+- Missing CSV files will be skipped automatically
+- Supports reading from a directory or a `.zip` file
 - Items are organized into folders (Logins, Cards, Bank Accounts, Identities, IDs, Secure Notes)
 - Extra username fields from Dashlane are preserved as custom fields
 - Bank account details (routing/account numbers) are stored as hidden custom fields
