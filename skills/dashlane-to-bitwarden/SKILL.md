@@ -4,7 +4,7 @@ description: Convert a local Dashlane CSV directory or ZIP archive into a Bitwar
 author: alexgorbatchev
 metadata:
   created_on: 2026-10-14 15:28
-  last_modified: 2026-11-22 14:18
+  last_modified: 2026-11-29 01:00
   status: current
 ---
 
@@ -20,9 +20,9 @@ The JSON file is unencrypted and uses owner-only file mode 0600 on Unix, subject
 
 `dashlane-to-bitwarden --version` or `dashlane-to-bitwarden -v` prints the raw version and newline. `--version` has type bool, default false, and is exclusive with other options and positionals.
 
-`dashlane-to-bitwarden --help` or `dashlane-to-bitwarden -h` prints root help. `--help` has type bool, default false, and is available on every command. `dashlane-to-bitwarden export --help` and `dashlane-to-bitwarden export convert --help` print their help. `dashlane-to-bitwarden skill --help` prints skill-command help. Generated commands `dashlane-to-bitwarden help`, `dashlane-to-bitwarden help export`, `dashlane-to-bitwarden help export convert`, `dashlane-to-bitwarden help skill`, and `dashlane-to-bitwarden help help` print corresponding help without conversion. There are no completion commands.
+`dashlane-to-bitwarden --help` or `dashlane-to-bitwarden -h` prints root help. `--help` has type bool, default false, and is available on every command. `dashlane-to-bitwarden export --help` and `dashlane-to-bitwarden export convert --help` print their help. `dashlane-to-bitwarden skill --help` prints skill-command help. Generated commands `dashlane-to-bitwarden help`, `dashlane-to-bitwarden help export`, `dashlane-to-bitwarden help export convert`, `dashlane-to-bitwarden help skill`, and `dashlane-to-bitwarden help help` print corresponding help without conversion.
 
-`dashlane-to-bitwarden export` requires its convert subcommand. `dashlane-to-bitwarden skill` accepts no positional arguments or command-specific flags and prints the fixed Skills CLI installation command and canonical skill URL without reading files or credentials. That pointer identifies the original repository and does not establish Rust release publication.
+`dashlane-to-bitwarden export` requires its convert subcommand. `dashlane-to-bitwarden skill` prints the fixed Skills CLI installation command and canonical skill URL without reading files or credentials. That pointer identifies the original repository and does not establish Rust release publication.
 
 `dashlane-to-bitwarden export help`, `dashlane-to-bitwarden export help convert`, and `dashlane-to-bitwarden export help help` are generated help paths for the export group, conversion command, and its generated help command.
 
@@ -32,6 +32,12 @@ The JSON file is unencrypted and uses owner-only file mode 0600 on Unix, subject
 dashlane-to-bitwarden export convert ~/Downloads/dashlane-export.zip bitwarden-export.json
 AGENT=1 dashlane-to-bitwarden ~/Downloads/dashlane-export bitwarden-export.json
 ```
+
+## Skill installation and shell completion
+
+- `dashlane-to-bitwarden skill install <dir>` downloads the configured skill and its companion files using Git. It creates missing parent directories, rejects an existing `<dir>/dashlane-to-bitwarden`, and prints `installed: <path>` on success.
+- `dashlane-to-bitwarden completion <shell>` writes the script to stdout in either output mode. Shells are `bash`, `elvish`, `fish`, `powershell`, and `zsh`.
+- `dashlane-to-bitwarden help skill install` and `dashlane-to-bitwarden help completion` display the corresponding command help.
 
 ## Contributing fixes
 
