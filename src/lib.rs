@@ -61,7 +61,7 @@ pub fn command() -> Command {
 pub fn help_options() -> HelpOptions {
     HelpOptions {
         skill: Some(
-            cli_command_kit::SkillSource::new("alexgorbatchev/dashlane-to-bitwarden", "main")
+            cli_command_kit::SkillSource::new("alexgorbatchev/dashlane-to-bitwarden-rust", "main")
                 .expect("the fixed skill source names a GitHub repository"),
         ),
         ..HelpOptions::default()

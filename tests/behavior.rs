@@ -261,7 +261,7 @@ fn cli_conversion_metadata_and_validation_work_in_both_modes() {
         );
         assert_eq!(invoke(&["dashlane-to-bitwarden", "-v"], mode).1, "0.1.0\n");
         let skill = invoke(&["dashlane-to-bitwarden", "skill"], mode);
-        assert_eq!(skill, (0, "Install the dashlane-to-bitwarden skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/dashlane-to-bitwarden --skill dashlane-to-bitwarden\n\nSkill:\n\n  https://github.com/alexgorbatchev/dashlane-to-bitwarden/tree/main/skills/dashlane-to-bitwarden\n".into(), String::new()));
+        assert_eq!(skill, (0, "Install the dashlane-to-bitwarden skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/dashlane-to-bitwarden-rust --skill dashlane-to-bitwarden\n\nSkill:\n\n  https://github.com/alexgorbatchev/dashlane-to-bitwarden-rust/tree/main/skills/dashlane-to-bitwarden\n".into(), String::new()));
         for args in [
             vec!["dashlane-to-bitwarden", "--help"],
             vec!["dashlane-to-bitwarden", "export", "--help"],
