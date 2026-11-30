@@ -1,126 +1,69 @@
-# Dashlane to Bitwarden Converter
+`dashlane-to-bitwarden` converts local Dashlane CSV exports into a Bitwarden JSON import file. It accepts an export directory or ZIP archive and keeps credentials on your computer.
 
-A simple tool to convert Dashlane CSV exports into a Bitwarden-compatible JSON import file.
+# What It Does
 
-> [!NOTE]
-> 🔒 **100% Local & Private** — This tool runs entirely on your computer. No data is ever sent to any server, no network requests are made, and no information leaves your machine. Your passwords stay yours.
+- **Convert six categories:** Export logins, cards, bank accounts, identities, IDs, and secure notes into separate folders.
+- **Preserve values:** Retain password and note whitespace, extra usernames, bank details, and ID dates.
+- **Protect output:** Parse every category before replacing the destination with a private, completed JSON file.
 
-## What It Does
+# How It Works
 
-This tool converts the following Dashlane export files into a single Bitwarden import file:
+- Export your Dashlane data to a CSV directory or ZIP archive.
+- Run `dashlane-to-bitwarden export convert <input> <output>` with your export and a destination JSON path.
+- Import the resulting file into Bitwarden using its Bitwarden JSON format.
 
-| Dashlane File | Bitwarden Item Type |
-|---------------|---------------------|
-| `credentials.csv` | Login |
-| `securenotes.csv` | Secure Note |
-| `payments.csv` (cards) | Card |
-| `payments.csv` (bank accounts) | Secure Note with fields |
-| `personalInfo.csv` | Identity |
-| `ids.csv` | Identity (with passport/license/SSN) |
+# How it Really Works
 
-## Installation
+- The converter reads credentials.csv, payments.csv, personalInfo.csv, ids.csv, and securenotes.csv. ZIP files may contain these files under nested paths. Missing and empty files contribute no items.
+- Invalid UTF-8, mismatched CSV row widths, unterminated quoted fields, duplicate columns, ambiguous recognized ZIP basenames, and read failures stop conversion before replacing an existing output.
+- All records are processed in memory. Conversion makes no network requests and leaves source files intact. Output contains unencrypted credentials; Unix files use mode 0600, subject to the process umask. Windows access control follows the operating system's temporary-file defaults. A symlinked destination keeps its link and replaces the target; `/dev/stdout` and named pipes receive the JSON directly.
+- Each run generates fresh item and folder IDs. Repeated imports can create duplicates. Other payment types and personal-information types besides `name` are skipped. Unknown ID types retain their type and number as custom fields.
+- Human stdout reports the source, each loaded or skipped file, the destination, and category counts. `AGENT=1` prints one compact JSON summary, with skipped files in `skipped`. Displayed home paths use `~`. Errors go once to stderr; success exits 0, missing arguments, conversion failures, and I/O failures exit 1, and other usage errors exit 2. A summary-write failure can occur after a completed output file replacement.
 
-Download the latest binary for your platform from the [Releases](../../releases) page.
+# Installation
 
-## Usage
+Download the archive for your platform from [GitHub Releases](https://github.com/alexgorbatchev/dashlane-to-bitwarden/releases) and put the `dashlane-to-bitwarden` executable on `PATH`. Releases cover Linux, macOS, and Windows on amd64 and arm64. Contributor build instructions are in [AGENTS.md](AGENTS.md).
 
-### 1. Export Your Data from Dashlane
+# Quick Start
 
-1. Open Dashlane
-2. Go to **Settings** → **Export data**
-3. Export each category as CSV (or download as a single `.zip` file)
-
-### 2. Run the Converter
-
-```bash
-./dashlane-to-bitwarden <input> <output-file>
+```sh
+dashlane-to-bitwarden export convert ~/Downloads/dashlane-export.zip bitwarden-export.json
 ```
 
-**Arguments:**
-- `input` - Directory or `.zip` file containing Dashlane CSV exports
-- `output-file` - Output JSON file path
+Sample Output for an export containing one login:
 
-**Examples:**
-
-```bash
-# From a directory
-./dashlane-to-bitwarden ~/Downloads/dashlane-export bitwarden_export.json
-
-# From a zip file
-./dashlane-to-bitwarden ~/Downloads/dashlane-export.zip bitwarden_export.json
+```text
+Source: ~/Downloads/dashlane-export.zip
+  Loaded credentials.csv (1 rows)
+  Skipped payments.csv (not found)
+  Skipped personalInfo.csv (not found)
+  Skipped ids.csv (not found)
+  Skipped securenotes.csv (not found)
+Created: bitwarden-export.json
+Logins: 1
+Cards: 0
+Identities: 0
+Secure Notes: 0
 ```
 
-Check the version:
-
-```bash
-./dashlane-to-bitwarden --version
+```sh
+AGENT=1 dashlane-to-bitwarden ~/Downloads/dashlane-export bitwarden-export.json
+dashlane-to-bitwarden --version
 ```
 
-### 3. Import into Bitwarden
+# Options & Flags
 
-1. Find the generated JSON file
-2. Open Bitwarden
-3. Go to **Tools** → **Import data**
-4. Select **Bitwarden (json)** as the format
-5. Upload the JSON file
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--help` | `-h` | false | Print command help |
+| `--version` | `-v` | false | Print the raw version |
 
-## Development
+`dashlane-to-bitwarden <input> <output>` performs the same conversion as `export convert`. An input directory named `export`, `skill`, `completion`, or `help` needs a path such as `./export`. `-version` also prints the version. `dashlane-to-bitwarden skill` prints the canonical agent-skill installation pointer. Input and output paths are required for conversion; the command creates missing destination parent directories.
 
-### Prerequisites
+# Go Implementation
 
-- [Go](https://go.dev) 1.21 or later
+Version 1.0.0 was written in Go. The last Go revision is on the `go-legacy` branch. Differences in conversion results are listed in [DEPENDENCIES.md](DEPENDENCIES.md).
 
-### Build from Source
+# License
 
-```bash
-go mod tidy
-go build -o dashlane-to-bitwarden
-```
-
-### Run without Building
-
-```bash
-go run main.go <input> <output-file>
-```
-
-## Project Structure
-
-```
-├── main.go            # Main converter code
-├── main_test.go       # Test suite
-├── go.mod             # Go module file
-└── .github/workflows/ # CI/CD workflows
-```
-
-## Releases
-
-Pre-built binaries are available on the [Releases](../../releases) page for:
-- Linux (amd64, arm64)
-- macOS (amd64, arm64/Apple Silicon)
-- Windows (amd64)
-
-### Creating a New Release
-
-To create a new release, push a version tag:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-GitHub Actions will automatically build binaries for all platforms and create a release.
-
-## Notes
-
-- Missing CSV files will be skipped automatically
-- Supports reading from a directory or a `.zip` file
-- Items are organized into folders (Logins, Cards, Bank Accounts, Identities, IDs, Secure Notes)
-- Extra username fields from Dashlane are preserved as custom fields
-- Bank account details (routing/account numbers) are stored as hidden custom fields
-
-## Security
-
-⚠️ **Important**: The export files contain sensitive data in plain text. Make sure to:
-- Delete the CSV and JSON files after importing
-- Never commit these files to version control
-- Use this tool on a trusted device
+[MIT](LICENSE).

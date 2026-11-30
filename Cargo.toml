@@ -1,0 +1,17 @@
+[package]
+name = "dashlane-to-bitwarden"
+version = "1.1.0"
+edition = "2024"
+license = "MIT"
+description = "Convert local Dashlane CSV exports to Bitwarden JSON"
+repository = "https://github.com/alexgorbatchev/dashlane-to-bitwarden"
+
+[dependencies]
+anyhow = "1.0.105"
+cli-command-kit = { git = "https://github.com/alexgorbatchev/cli-command-kit-rust.git", rev = "e0c4b362ee18003dca18530b37f2dbcb5fc0069b" }
+csv = "1.4.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tempfile = "3.27.0"
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
