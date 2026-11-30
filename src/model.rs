@@ -1,3 +1,4 @@
+use crate::input::Source;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -6,6 +7,8 @@ pub struct Export {
     pub encrypted: bool,
     pub folders: Vec<Folder>,
     pub items: Vec<Item>,
+    #[serde(skip)]
+    pub sources: Vec<Source>,
 }
 
 #[derive(Serialize)]
@@ -24,11 +27,11 @@ pub struct Item {
     name: String,
     notes: Option<String>,
     favorite: bool,
-    reprompt: u8,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    fields: Vec<Field>,
     #[serde(flatten)]
     data: Data,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    fields: Vec<Field>,
+    reprompt: u8,
 }
 
 #[derive(Serialize)]

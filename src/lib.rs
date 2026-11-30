@@ -2,16 +2,17 @@ mod convert;
 mod input;
 pub mod model;
 pub use convert::convert;
+pub use input::{Source, SourceStatus};
 
 use anyhow::{Context, Result, bail};
 use cli_command_kit::{
     HelpOptions, Mode,
-    clap::{Arg, ArgAction, ArgMatches, Command, value_parser},
+    clap::{Arg, ArgAction, ArgMatches, Command, error::ErrorKind, value_parser},
 };
 use std::{
     ffi::OsString,
     fs,
-    io::Write,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 
@@ -61,7 +62,7 @@ pub fn command() -> Command {
 pub fn help_options() -> HelpOptions {
     HelpOptions {
         skill: Some(
-            cli_command_kit::SkillSource::new("alexgorbatchev/dashlane-to-bitwarden-rust", "main")
+            cli_command_kit::SkillSource::new("alexgorbatchev/dashlane-to-bitwarden", "main")
                 .expect("the fixed skill source names a GitHub repository"),
         ),
         ..HelpOptions::default()
@@ -86,11 +87,30 @@ pub fn convert_to_file(input: &Path, output: &Path) -> Result<model::Export> {
             bail!("output would replace a source export file");
         }
     }
-    let parent = output
+    let shown = cli_command_kit::display_path(output);
+    let resolved;
+    let target = match fs::metadata(output) {
+        Ok(metadata) if metadata.is_dir() => bail!("output {shown} is a directory"),
+        Ok(metadata) if !metadata.is_file() => {
+            let file = fs::OpenOptions::new()
+                .write(true)
+                .open(output)
+                .with_context(|| format!("open output {shown}"))?;
+            write_export(file, &export)?;
+            return Ok(export);
+        }
+        Ok(_) => {
+            resolved = output
+                .canonicalize()
+                .with_context(|| format!("resolve output {shown}"))?;
+            resolved.as_path()
+        }
+        Err(_) => output,
+    };
+    let parent = target
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let shown = cli_command_kit::display_path(output);
     fs::create_dir_all(parent).with_context(|| {
         format!(
             "create output directory {}",
@@ -99,15 +119,21 @@ pub fn convert_to_file(input: &Path, output: &Path) -> Result<model::Export> {
     })?;
     let mut file =
         tempfile::NamedTempFile::new_in(parent).context("create private output staging file")?;
-    serde_json::to_writer_pretty(&mut file, &export).context("write Bitwarden export")?;
-    file.write_all(b"\n").context("write export newline")?;
+    write_export(&mut file, &export)?;
     file.as_file()
         .sync_all()
         .context("sync output staging file")?;
-    file.persist(output)
+    file.persist(target)
         .map_err(|error| error.error)
         .with_context(|| format!("replace output {shown}"))?;
     Ok(export)
+}
+
+fn write_export(file: impl Write, export: &model::Export) -> Result<()> {
+    let mut file = io::BufWriter::new(file);
+    serde_json::to_writer_pretty(&mut file, export).context("write Bitwarden export")?;
+    file.write_all(b"\n").context("write export newline")?;
+    file.flush().context("write Bitwarden export")
 }
 
 fn perform(
@@ -145,10 +171,20 @@ fn perform(
     if mode == Mode::Agent {
         serde_json::to_writer(
             &mut *output,
-            &serde_json::json!({"output": shown, "items": export.items.len(), "logins": counts[0], "cards": counts[2], "identities": counts[3], "secure_notes": counts[1]}),
+            &serde_json::json!({"output": shown, "items": export.items.len(), "logins": counts[0], "cards": counts[2], "identities": counts[3], "secure_notes": counts[1], "skipped": export.sources.iter().filter(|source| !matches!(source.status, SourceStatus::Loaded(_))).map(|source| source.file).collect::<Vec<_>>()}),
         )?;
         writeln!(output)?;
     } else {
+        writeln!(output, "Source: {}", cli_command_kit::display_path(input))?;
+        for source in &export.sources {
+            match source.status {
+                SourceStatus::Loaded(rows) => {
+                    writeln!(output, "  Loaded {} ({rows} rows)", source.file)?
+                }
+                SourceStatus::Missing => writeln!(output, "  Skipped {} (not found)", source.file)?,
+                SourceStatus::Empty => writeln!(output, "  Skipped {} (empty)", source.file)?,
+            }
+        }
         writeln!(
             output,
             "Created: {shown}\nLogins: {}\nCards: {}\nIdentities: {}\nSecure Notes: {}",
@@ -167,6 +203,14 @@ pub fn entry(
     let options = help_options();
     let mut root =
         cli_command_kit::setup(command(), mode, &options).expect("valid static command tree");
+    // `-version` is the documented single-dash spelling; clap would read it as a flag cluster.
+    let args = args.into_iter().enumerate().map(|(index, arg)| {
+        if index == 1 && arg == "-version" {
+            "--version".into()
+        } else {
+            arg
+        }
+    });
     let result = match root.try_get_matches_from_mut(args) {
         Ok(matches) => perform(&matches, &root, &options, output, mode),
         Err(error) if !error.use_stderr() => output
@@ -174,7 +218,12 @@ pub fn entry(
             .map_err(Into::into),
         Err(error) => {
             let _ = write!(diagnostics, "{error}");
-            return 1;
+            return match error.kind() {
+                ErrorKind::MissingRequiredArgument
+                | ErrorKind::MissingSubcommand
+                | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => 1,
+                _ => 2,
+            };
         }
     };
     match result {

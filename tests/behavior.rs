@@ -10,7 +10,7 @@ use std::{
 
 #[test]
 fn preserves_secret_whitespace_and_all_category_relationships() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("credentials.csv"), "title,username,password,note,url,username2,username3,otpUrl\nExample, user ,  secret  ,\" note\nsecond line \",https://example.com,other,third,otpauth://test\n").unwrap();
     fs::write(dir.path().join("payments.csv"), "type,name,account_name,account_holder,issuing_bank,cc_number,expiration_month,expiration_year,code,routing_number,account_number,country,note\npayment_card,Card,,Ada,Visa,4111111111111111,1,2030,123,,,,card note\nbank,,Checking,Ada,Bank,,,,,0001,0002,US,bank note\n").unwrap();
     fs::write(dir.path().join("personalInfo.csv"), "type,first_name,last_name,middle_name,address,city,state,zip,country,email,phone_number,login,title\nname,Ada,Lovelace,Byron,Street,London,State,123,GB,a@example.com,555,ada,Ms\n").unwrap();
@@ -56,7 +56,7 @@ fn preserves_secret_whitespace_and_all_category_relationships() {
 
 #[test]
 fn malformed_csv_and_missing_input_are_failures() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     fs::write(
         dir.path().join("credentials.csv"),
         "title,password\nExample,value,extra\n",
@@ -85,7 +85,7 @@ fn archive(path: &Path, entries: &[(&str, &[u8])]) {
 
 #[test]
 fn nested_archives_and_name_fallbacks_preserve_source_contract() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("export.ZIP");
     archive(&path, &[
         ("export/credentials.csv", b"title,url,password\n,https://example.com,secret\n,, \n"),
@@ -144,7 +144,7 @@ fn nested_archives_and_name_fallbacks_preserve_source_contract() {
 
 #[test]
 fn missing_empty_and_bom_csv_are_supported_but_read_failures_abort() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     assert!(convert(dir.path()).unwrap().items.is_empty());
     fs::write(dir.path().join("credentials.csv"), "").unwrap();
     assert!(convert(dir.path()).unwrap().items.is_empty());
@@ -175,7 +175,7 @@ fn missing_empty_and_bom_csv_are_supported_but_read_failures_abort() {
 
 #[test]
 fn output_is_private_atomic_and_cannot_replace_a_source_file() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
     fs::create_dir(&source).unwrap();
     let csv = source.join("credentials.csv");
@@ -231,7 +231,7 @@ fn invoke(args: &[&str], mode: Mode) -> (u8, String, String) {
 
 #[test]
 fn cli_conversion_metadata_and_validation_work_in_both_modes() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
     fs::create_dir(&source).unwrap();
     fs::write(source.join("securenotes.csv"), "title,note\nExample,note\n").unwrap();
@@ -257,11 +257,11 @@ fn cli_conversion_metadata_and_validation_work_in_both_modes() {
         }
         assert_eq!(
             invoke(&["dashlane-to-bitwarden", "--version"], mode),
-            (0, "0.1.0\n".into(), String::new())
+            (0, "1.1.0\n".into(), String::new())
         );
-        assert_eq!(invoke(&["dashlane-to-bitwarden", "-v"], mode).1, "0.1.0\n");
+        assert_eq!(invoke(&["dashlane-to-bitwarden", "-v"], mode).1, "1.1.0\n");
         let skill = invoke(&["dashlane-to-bitwarden", "skill"], mode);
-        assert_eq!(skill, (0, "Install the dashlane-to-bitwarden skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/dashlane-to-bitwarden-rust --skill dashlane-to-bitwarden\n\nSkill:\n\n  https://github.com/alexgorbatchev/dashlane-to-bitwarden-rust/tree/main/skills/dashlane-to-bitwarden\n".into(), String::new()));
+        assert_eq!(skill, (0, "Install the dashlane-to-bitwarden skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/dashlane-to-bitwarden --skill dashlane-to-bitwarden\n\nSkill:\n\n  https://github.com/alexgorbatchev/dashlane-to-bitwarden/tree/main/skills/dashlane-to-bitwarden\n".into(), String::new()));
         for args in [
             vec!["dashlane-to-bitwarden", "--help"],
             vec!["dashlane-to-bitwarden", "export", "--help"],
@@ -279,16 +279,16 @@ fn cli_conversion_metadata_and_validation_work_in_both_modes() {
             assert_eq!(code, 0, "{args:?}: {err}");
             assert_eq!(out.starts_with("ALERT:"), mode == Mode::Agent);
         }
-        for args in [
-            vec!["dashlane-to-bitwarden"],
-            vec!["dashlane-to-bitwarden", source],
-            vec!["dashlane-to-bitwarden", "--bad"],
-            vec!["dashlane-to-bitwarden", "skill", "extra"],
-            vec!["dashlane-to-bitwarden", source, output, "extra"],
-            vec!["dashlane-to-bitwarden", "export"],
+        for (status, args) in [
+            (1, vec!["dashlane-to-bitwarden"]),
+            (1, vec!["dashlane-to-bitwarden", source]),
+            (2, vec!["dashlane-to-bitwarden", "--bad"]),
+            (2, vec!["dashlane-to-bitwarden", "skill", "extra"]),
+            (2, vec!["dashlane-to-bitwarden", source, output, "extra"]),
+            (1, vec!["dashlane-to-bitwarden", "export"]),
         ] {
             let (code, out, err) = invoke(&args, mode);
-            assert_eq!(code, 1, "{args:?}: {out}");
+            assert_eq!(code, status, "{args:?}: {out}");
             assert!(out.is_empty());
             assert!(!err.is_empty());
         }
@@ -337,7 +337,7 @@ fn output_failures_and_executable_errors_are_reported_once_without_secrets() {
         ),
         1
     );
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     fs::write(
         dir.path().join("credentials.csv"),
         "title,password\nExample,secret,extra\n",
@@ -406,7 +406,7 @@ fn output_failures_and_executable_errors_are_reported_once_without_secrets() {
 
 #[test]
 fn native_relative_destinations_and_home_folded_paths_are_correct() {
-    let dir = tempfile::tempdir_in(".tmp").unwrap();
+    let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     fs::create_dir(root.join("source")).unwrap();
     let result = std::process::Command::new(env!("CARGO_BIN_EXE_dashlane-to-bitwarden"))
@@ -420,7 +420,7 @@ fn native_relative_destinations_and_home_folded_paths_are_correct() {
     assert!(
         String::from_utf8(result.stdout)
             .unwrap()
-            .starts_with("Created: output.json\n")
+            .contains("\nCreated: output.json\n")
     );
     let input = root.join("source");
     let output = root.join("absolute.json");

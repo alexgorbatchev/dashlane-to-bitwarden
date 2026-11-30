@@ -46,8 +46,9 @@ pub fn convert(path: &Path) -> Result<Export> {
         name: name.into(),
     })
     .collect::<Vec<_>>();
+    let mut sources = Vec::new();
     let mut items = Vec::new();
-    for row in input.rows("credentials.csv")? {
+    for row in input.rows("credentials.csv", &mut sources)? {
         let uris = optional(&row, "url")
             .into_iter()
             .map(|uri| LoginUri { r#match: None, uri })
@@ -74,7 +75,7 @@ pub fn convert(path: &Path) -> Result<Export> {
             },
         ));
     }
-    let payments = input.rows("payments.csv")?;
+    let payments = input.rows("payments.csv", &mut sources)?;
     for row in payments
         .iter()
         .filter(|row| value(row, "type") == "payment_card")
@@ -118,7 +119,7 @@ pub fn convert(path: &Path) -> Result<Export> {
         ));
     }
     for row in input
-        .rows("personalInfo.csv")?
+        .rows("personalInfo.csv", &mut sources)?
         .iter()
         .filter(|row| value(row, "type") == "name")
     {
@@ -156,7 +157,7 @@ pub fn convert(path: &Path) -> Result<Export> {
             },
         ));
     }
-    for row in input.rows("ids.csv")? {
+    for row in input.rows("ids.csv", &mut sources)? {
         let mut fields = extra(
             &row,
             &[
@@ -194,7 +195,7 @@ pub fn convert(path: &Path) -> Result<Export> {
             },
         ));
     }
-    for row in input.rows("securenotes.csv")? {
+    for row in input.rows("securenotes.csv", &mut sources)? {
         items.push(Item::new(
             folders[5].id,
             name(&row, &["title"], "Secure Note"),
@@ -209,5 +210,6 @@ pub fn convert(path: &Path) -> Result<Export> {
         encrypted: false,
         folders,
         items,
+        sources,
     })
 }
