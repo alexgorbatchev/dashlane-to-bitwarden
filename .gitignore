@@ -2,5 +2,7 @@
 /bin/
 /.tmp/
 /.cache/
+/.state/
+/.workspaces/
 /.codegraph/
 /.pi-subagents/
